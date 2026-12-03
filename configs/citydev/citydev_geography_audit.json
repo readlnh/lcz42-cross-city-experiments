@@ -1,0 +1,16 @@
+{
+  "audit_sha256": "77d1a334388e5b487bb313d710b2ba61bd8b6887adb0047889fcd90243ac254c",
+  "city_pairs": [],
+  "examples": [],
+  "geo_sha256": "be42a5c4cb1c8c376733e9352079836c0609d909626a48bab903280874e03d46",
+  "image_content_duplicates_checked": false,
+  "intersecting_or_buffer_adjacent_pairs": 0,
+  "method": "32x32 outer pixel edges, 17 points/edge, WGS84, outward buffer 1e-5 degrees",
+  "official_validation_test_opened": false,
+  "passed": true,
+  "pyproj": "3.7.2",
+  "samples_checked": 352366,
+  "shapely": "2.1.2",
+  "split_sha256": "c05d220b0585053e25b9a36edea4b500112764f8c8eb74abbb54383d4051a4df",
+  "unbuffered_intersecting_pairs": 0
+}

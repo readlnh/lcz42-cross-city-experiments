@@ -1,0 +1,50 @@
+[project]
+name = "lcz42-densenet-dinov3-ensembles"
+version = "0.1.0"
+license = "MIT"
+license-files = ["LICENSE"]
+description = "Reproducible nine-channel DenseNet201 and DINOv3 LCZ42 ensembles."
+requires-python = ">=3.11,<3.13"
+dependencies = [
+    "h5py>=3.10,<4",
+    "numpy>=1.26,<3",
+    "scikit-learn>=1.4,<2",
+    "torch==2.7.1",
+    "torchvision==0.22.1",
+    "scipy>=1.13,<2",
+    "safetensors>=0.5,<1",
+    "transformers>=4.56,<5",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.3,<9", "ruff>=0.12,<1"]
+
+[project.scripts]
+lcz-ensemble = "lcz_ensemble.cli:main"
+lcz-ensemble-scores = "scripts.eval.ensemble_scores:main"
+
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["lcz_ensemble*", "scripts*"]
+
+[tool.setuptools]
+py-modules = []
+
+[tool.uv]
+package = true
+required-version = ">=0.9"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--strict-config --strict-markers"
+
+[tool.ruff]
+target-version = "py311"
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]

@@ -1,0 +1,47 @@
+# macOS and editor noise
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# Python caches and local environments
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.venv/
+venv/
+tmp/
+
+# Local secrets and environment files
+.env
+.env.*
+!.env.example
+
+# Large datasets and generated experiment artifacts
+/data/
+/datasets/
+/raw_data/
+/processed_data/
+artifacts/
+outputs/
+runs/
+checkpoints/
+logs/
+wandb/
+mlruns/
+
+# LCZ / remote-sensing data and model artifacts
+*.h5
+*.hdf5
+*.h5.partial
+*.hdf5.partial
+*.mat
+*.npy
+*.npz
+*.pt
+*.pth
+*.ckpt
+*.onnx

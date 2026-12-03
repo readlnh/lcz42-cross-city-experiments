@@ -1,0 +1,47 @@
+{
+  "classes": 17,
+  "complete": true,
+  "ensemble_score_sha256": "9ea6b7c972f8fb64e82e7e00d674ce4257d6459861594f0464accc2d2913eb43",
+  "epochs": [
+    2,
+    10,
+    23,
+    2,
+    23,
+    3,
+    23,
+    29,
+    10,
+    20
+  ],
+  "freeze_sha256": "6071c91fa56e96ed0353b53e6d7a7b67b56d56d665e1ad080f017804b3a28f0b",
+  "label_sha256": "f1b3f1667eca965f30e3a5269b56fcb26885238382ed1e1c3f90ab0ffe7b98ac",
+  "members": [
+    "c01",
+    "c02",
+    "c04",
+    "c05",
+    "c07",
+    "c09",
+    "c11",
+    "c13",
+    "c14",
+    "c15"
+  ],
+  "metadata_sha256": "077f1d06d1c86abd3d6192cf2b472951cdefe02a5a819c866da0fa930648dbea",
+  "metrics": {
+    "accuracy": 0.6909624607243261,
+    "macro_f1": 0.5743523654204333,
+    "macro_precision": 0.6384336803135021,
+    "macro_recall": 0.5786012471802099
+  },
+  "model": "frozen_ten_model_densenet201",
+  "official_test_used_for_selection": false,
+  "official_validation_used": false,
+  "predicted_class_sha256": "f76863bf72125c88a8f49672274f00e28b4ff932781a83f3fddb91ae29301a5a",
+  "prior_dino_official_test_result_known": true,
+  "selection_or_fusion_changed": false,
+  "selection_sha256": "ac704fa4d0a913f4d58dc94c526ce963e6bda15ef2a3d3e155cec73d4d716694",
+  "stage": "one_time_descriptive_official_test_evaluation",
+  "test_samples": 24188
+}

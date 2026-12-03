@@ -1,0 +1,20 @@
+name: Verify recorded evidence
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  verify-evidence:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Verify the two final result records
+        run: python -m scripts.verify.verify_recorded_results
+      - name: Render final comparison from verified records
+        run: python -m scripts.verify.make_final_table
+      - name: Compile Python source without importing GPU dependencies
+        run: python -m compileall -q lcz_ensemble scripts

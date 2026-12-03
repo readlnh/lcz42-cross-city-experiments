@@ -1,0 +1,14 @@
+{
+  "schema": "lcz42-recorded-result-sources-v1",
+  "notes": "Byte-for-byte copies of recorded JSON evidence. Original prediction tensors, checkpoints and dataset are not bundled. These files support numeric traceability, not full training replay. Internal workspace and source locations are omitted.",
+  "items": [
+    {
+      "file": "results/recorded/densenet_official_test.json",
+      "sha256": "619fc618ef711591c06aea76c175ef22b74a272ed1428067db40e5a89f53438e"
+    },
+    {
+      "file": "results/recorded/dinov3_official_test.json",
+      "sha256": "5e1e34c0ffab6db38a1323ddb6d0e15ece813aae2c4870e9a61034b3381eb269"
+    }
+  ]
+}

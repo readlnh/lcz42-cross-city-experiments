@@ -1,0 +1,20 @@
+{
+  "classes": 17,
+  "complete": true,
+  "ensemble_score_sha256": "51c7de3515588fc4bcde2a7897970fad542ff225def533e1623dd7e3405d2a4f",
+  "export_manifest_sha256": "c019f0b9ed94f8b5ca143d0831d6c09e9818bdb8f6d03576bf9520492a7c4697",
+  "freeze_sha256": "18d8a56968b074f6d3f55738f7f5b28fba7864a457b9a3a935836bab30e3ab34",
+  "label_sha256": "f1b3f1667eca965f30e3a5269b56fcb26885238382ed1e1c3f90ab0ffe7b98ac",
+  "metrics": {
+    "accuracy": 0.7458243757234992,
+    "macro_f1": 0.6434832850407415,
+    "macro_precision": 0.6804618872289985,
+    "macro_recall": 0.6443073343263482
+  },
+  "official_test_used_for_selection": false,
+  "official_validation_used": false,
+  "predicted_class_sha256": "906e5186102c16b6779a6dfa51164c797daa03fec79a951ec4a5cef7683f9eae",
+  "selection_or_fusion_changed": false,
+  "stage": "one_time_descriptive_official_test_evaluation",
+  "test_samples": 24188
+}

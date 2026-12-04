@@ -6,6 +6,7 @@ import argparse
 import json
 from pathlib import Path
 
+import h5py
 import numpy as np
 
 from lcz_ensemble.config import FAMILIES
@@ -17,31 +18,53 @@ HISTORICAL_FILES = {"densenet": "densenet_official_test.json", "dino_multichanne
 EXPECTED_ROWS = 24188
 
 
+def check_ids(values: np.ndarray, count: int, name: str) -> None:
+    if (values.shape != (count,) or not np.issubdtype(values.dtype, np.integer)
+            or not np.array_equal(values, np.arange(count))):
+        raise ValueError(f"{name} must be integer IDs 0..{count - 1} in canonical order")
+
+
+def decode_labels(labels: np.ndarray, expected_rows: int) -> np.ndarray:
+    if labels.shape == (expected_rows,):
+        if not np.issubdtype(labels.dtype, np.integer) or not np.isin(labels, np.arange(17)).all():
+            raise ValueError("Label vector must contain integer, zero-based class IDs 0..16")
+        return labels.astype(np.int64)
+    if labels.shape == (expected_rows, 17):
+        if not np.isin(labels, (0, 1)).all() or not (labels.sum(axis=1) == 1).all():
+            raise ValueError("One-hot labels must have exactly one 1 per row and zeros elsewhere")
+        return labels.argmax(axis=1)
+    raise ValueError("Labels must have shape (N,) or (N,17)")
+
+
 def load_labels(path: Path, expected_rows: int) -> np.ndarray:
-    """Require explicit canonical row/class IDs; never infer or silently reorder labels."""
-    if path.suffix.lower() != ".npz":
-        raise ValueError("Labels must be an NPZ with labels, row_index_0_based, and class_id_0_based")
-    with np.load(path, allow_pickle=False) as data:
-        required = {"labels", "row_index_0_based", "class_id_0_based"}
-        if not required <= set(data.files):
-            raise ValueError("Label NPZ requires labels, row_index_0_based, and class_id_0_based")
-        rows, classes = data["row_index_0_based"], data["class_id_0_based"]
-        if (rows.shape != (expected_rows,) or not np.issubdtype(rows.dtype, np.integer)
-                or not np.array_equal(rows, np.arange(expected_rows))):
-            raise ValueError("Label row IDs must be integer testing.h5 indices 0..N-1 in canonical order")
-        if (classes.shape != (17,) or not np.issubdtype(classes.dtype, np.integer)
-                or not np.array_equal(classes, np.arange(17))):
-            raise ValueError("Label class IDs must be integers 0..16 in canonical order")
-        labels = data["labels"]
-        if labels.shape == (expected_rows,):
-            if not np.issubdtype(labels.dtype, np.integer) or not np.isin(labels, np.arange(17)).all():
-                raise ValueError("Label vector must contain integer, zero-based class IDs 0..16")
-            return labels.astype(np.int64)
-        if labels.shape == (expected_rows, 17):
-            if not np.isin(labels, (0, 1)).all() or not (labels.sum(axis=1) == 1).all():
-                raise ValueError("One-hot labels must have exactly one 1 per row and zeros elsewhere")
-            return labels.argmax(axis=1)
-        raise ValueError("Labels must have shape (N,) or (N,17), without automatic transposition")
+    """Use official H5 label order directly; NPZ requires explicit row/class IDs."""
+    suffix = path.suffix.lower()
+    if suffix in (".h5", ".hdf5"):
+        with h5py.File(path, "r") as data:
+            if "label" not in data or not isinstance(data["label"], h5py.Dataset):
+                raise ValueError("H5 has no label dataset; use a labeled testing.h5 or an indexed NPZ")
+            dataset = data["label"]
+            if dataset.shape not in ((expected_rows,), (expected_rows, 17), (17, expected_rows)):
+                raise ValueError("H5 label must contain N test rows: shape (N,), (N,17), or (17,N)")
+            # Official files need no added metadata; honor explicit IDs if supplied.
+            for key, count in (("row_index_0_based", expected_rows), ("class_id_0_based", 17)):
+                if key in data:
+                    if not isinstance(data[key], h5py.Dataset):
+                        raise ValueError(f"H5 {key} must be a dataset")
+                    check_ids(data[key][()], count, key)
+            labels = dataset[()]
+            if labels.shape == (17, expected_rows) and expected_rows != 17:
+                labels = labels.T  # Class-first layout; retain the sample-axis order.
+            return decode_labels(labels, expected_rows)
+    if suffix == ".npz":
+        with np.load(path, allow_pickle=False) as data:
+            required = {"labels", "row_index_0_based", "class_id_0_based"}
+            if not required <= set(data.files):
+                raise ValueError("Label NPZ requires labels, row_index_0_based, and class_id_0_based")
+            check_ids(data["row_index_0_based"], expected_rows, "row_index_0_based")
+            check_ids(data["class_id_0_based"], 17, "class_id_0_based")
+            return decode_labels(data["labels"], expected_rows)
+    raise ValueError("Labels must be an official testing.h5/.hdf5 or a row/class-indexed NPZ")
 
 
 def evaluate(family: str, scores_path: Path, labels_path: Path, *, expected_rows: int = EXPECTED_ROWS) -> dict:
@@ -65,7 +88,11 @@ def evaluate(family: str, scores_path: Path, labels_path: Path, *, expected_rows
         "difference_percentage_points": {name: 100 * (metrics[name] - historical[name]) for name in metrics}
         if comparable else None,
         "alignment": {"row_order": "testing.h5 indices 0..N-1", "class_order": "0..16",
-                      "checked": "explicit IDs in both files; underlying label provenance is user-supplied"},
+                      "label_format": "H5" if labels_path.suffix.lower() in (".h5", ".hdf5") else "NPZ",
+                      "checked": ("prediction IDs and H5 label count/encoding; optional H5 IDs checked when present; "
+                                  "official file row/class order assumed"
+                                  if labels_path.suffix.lower() in (".h5", ".hdf5") else
+                                  "explicit IDs in both files; underlying label provenance is user-supplied")},
         "metric_definition": {"prediction": "argmax of supplied ensemble probabilities",
                               "macro_f1": "unweighted mean over all 17 classes; zero_division=0"},
         "comparison_scope": "Historical differences are descriptive, not a pass/fail reproduction guarantee. "
@@ -76,7 +103,8 @@ def evaluate(family: str, scores_path: Path, labels_path: Path, *, expected_rows
 def add_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--family", choices=FAMILIES, required=True)
     parser.add_argument("--scores", type=Path, required=True, help="Exported ensemble_mean_scores.mat")
-    parser.add_argument("--labels", type=Path, required=True, help="User-supplied, row/class-indexed NPZ labels")
+    parser.add_argument("--labels", type=Path, required=True,
+                        help="Official testing.h5 containing label, or optional row/class-indexed NPZ labels")
     parser.add_argument("--output", type=Path, help="Optional new JSON report; otherwise print only")
 
 

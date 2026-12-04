@@ -12,7 +12,8 @@ an ensemble; `--member-id cXX` restricts training to one final member.
 [`cli.py`](../lcz_ensemble/cli.py) handles command order, and
 [`run_state.py`](../lcz_ensemble/run_state.py) handles resume decisions.
 `lcz-ensemble evaluate` optionally computes test metrics on CPU using user-supplied
-labels; see [EVALUATION.md](EVALUATION.md).
+labels directly from official `testing.h5` (`label`), or optional indexed NPZ;
+see [EVALUATION.md](EVALUATION.md).
 `python -m lcz_ensemble` is equivalent. Train/predict `--dry-run` previews commands only.
 
 Each family has one authoritative configuration:

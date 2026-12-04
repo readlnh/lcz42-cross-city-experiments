@@ -3,6 +3,7 @@
 import json
 from argparse import Namespace
 
+import h5py
 import numpy as np
 import pytest
 from scipy.io import savemat
@@ -113,9 +114,14 @@ def test_txt_predictions_without_alignment_metadata_are_rejected(tmp_path):
 
 
 @pytest.mark.parametrize("family", ["densenet", "dino_multichannel"])
-def test_public_cpu_entry_compares_to_the_correct_historical_record(tmp_path, monkeypatch, capsys, family):
+@pytest.mark.parametrize("label_format", ["npz", "h5"])
+def test_public_cpu_entry_compares_to_historical_record(tmp_path, monkeypatch, capsys, family, label_format):
     n = evaluation.EXPECTED_ROWS
     scores, labels = files(tmp_path, labels=np.arange(n) % 17)
+    if label_format == "h5":
+        labels = tmp_path / "testing.h5"
+        with h5py.File(labels, "w") as source:
+            source.create_dataset("label", data=np.eye(17, dtype=np.uint8)[np.arange(n) % 17])
     output = tmp_path / "report.json"
     monkeypatch.setattr(cli.subprocess, "run", lambda *a, **k: pytest.fail("evaluation launched a GPU stage"))
     cli.main(["evaluate", "--family", family, "--scores", str(scores),
@@ -141,3 +147,88 @@ def test_invalid_input_never_creates_a_report(tmp_path):
     with pytest.raises(ValueError):
         evaluation.run(Namespace(family="densenet", scores=scores, labels=labels, output=output))
     assert not output.parent.exists()
+
+
+@pytest.mark.parametrize("family", ["densenet", "dino_multichannel"])
+@pytest.mark.parametrize("layout", ["vector", "one_hot", "class_first"])
+def test_official_h5_and_npz_compute_identical_metrics(tmp_path, family, layout):
+    n = 23
+    truth = np.arange(n) % 17
+    predictions = truth.copy()
+    predictions[0] = 1
+    scores, npz = files(tmp_path, labels=truth, predictions=predictions)
+    h5 = tmp_path / "testing.h5"
+    labels = truth if layout == "vector" else np.eye(17, dtype=np.uint8)[truth]
+    if layout == "class_first":
+        labels = labels.T
+    with h5py.File(h5, "w") as source:
+        source.create_dataset("label", data=labels)
+    before = h5.read_bytes()
+    original = evaluation.evaluate(family, scores, npz, expected_rows=n)
+    direct = evaluation.evaluate(family, scores, h5, expected_rows=n)
+    assert direct["metrics"] == original["metrics"]
+    assert direct["historical"] == original["historical"]
+    assert direct["alignment"]["label_format"] == "H5"
+    assert "official file row/class order assumed" in direct["alignment"]["checked"]
+    assert h5.read_bytes() == before
+
+
+@pytest.mark.parametrize("suffix", [".h5", ".hdf5"])
+def test_h5_only_reads_label_and_optional_alignment_metadata(tmp_path, monkeypatch, suffix):
+    scores, _ = files(tmp_path)
+    labels = tmp_path / ("testing" + suffix)
+    with h5py.File(labels, "w") as source:
+        source.create_dataset("label", data=np.eye(17, dtype=np.uint8))
+        source.create_dataset("row_index_0_based", data=np.arange(17))
+        source.create_dataset("class_id_0_based", data=np.arange(17))
+        source.create_dataset("sen2", shape=(17, 32, 32, 10), chunks=(1, 32, 32, 10), dtype="float32")
+    getitem = h5py.Dataset.__getitem__
+
+    def no_sensor_reads(dataset, key):
+        assert dataset.name in ("/label", "/row_index_0_based", "/class_id_0_based")
+        return getitem(dataset, key)
+
+    monkeypatch.setattr(h5py.Dataset, "__getitem__", no_sensor_reads)
+    result = evaluation.evaluate("densenet", scores, labels, expected_rows=17)
+    assert result["metrics"] == {"accuracy": 1.0, "macro_f1": 1.0}
+
+
+@pytest.mark.parametrize("metadata,value", [
+    ("row_index_0_based", np.arange(23)[::-1]),
+    ("row_index_0_based", np.zeros(23, dtype=int)),
+    ("row_index_0_based", np.arange(23) + 1),
+    ("class_id_0_based", np.arange(17)[::-1]),
+    ("class_id_0_based", np.arange(17) + 1),
+])
+def test_h5_rejects_noncanonical_explicit_alignment_metadata(tmp_path, metadata, value):
+    scores, _ = files(tmp_path, labels=np.arange(23) % 17)
+    labels = tmp_path / "testing.h5"
+    with h5py.File(labels, "w") as source:
+        source.create_dataset("label", data=np.eye(17, dtype=np.uint8)[np.arange(23) % 17])
+        source.create_dataset(metadata, data=value)
+    with pytest.raises(ValueError, match="canonical order"):
+        evaluation.evaluate("densenet", scores, labels, expected_rows=23)
+
+
+@pytest.mark.parametrize("labels", [
+    np.arange(24) % 17, np.zeros((23, 1)), (np.arange(23) % 17) + 1,
+    np.full(23, np.nan), np.full(23, -1), np.arange(23) + 0.5,
+    np.ones((23, 17)), np.zeros((17, 23)), np.eye(17)[np.arange(23) % 17] * 0.9,
+])
+def test_h5_rejects_invalid_count_shapes_class_ids_and_encoding(tmp_path, labels):
+    scores, _ = files(tmp_path, labels=np.arange(23) % 17)
+    path = tmp_path / "testing.h5"
+    with h5py.File(path, "w") as source:
+        source.create_dataset("label", data=labels)
+    with pytest.raises(ValueError):
+        evaluation.evaluate("densenet", scores, path, expected_rows=23)
+
+
+@pytest.mark.parametrize("group_instead", [False, True])
+def test_h5_without_label_dataset_reports_how_to_provide_labels(tmp_path, group_instead):
+    path = tmp_path / "testing.h5"
+    with h5py.File(path, "w") as source:
+        if group_instead:
+            source.create_group("label")
+    with pytest.raises(ValueError, match="H5 has no label dataset"):
+        evaluation.load_labels(path, 24188)

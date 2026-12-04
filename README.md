@@ -82,19 +82,21 @@ fusion checks. No configuration editing or cluster infrastructure is needed.
 
 ## Optional test-set evaluation
 
-After prediction, use your own row/class-indexed label NPZ to compute accuracy and
-macro-F1 on CPU and compare with the historical results. For example, for DINO:
+After prediction, read `label` directly from the same official `testing.h5` to
+compute accuracy and macro-F1 on CPU and compare with the historical results.
+No label conversion is needed. For example, for DINO:
 
 ```bash
 uv run --frozen lcz-ensemble evaluate --family dino_multichannel \
   --scores outputs/dino_multichannel_predictions/ensemble_mean_scores.mat \
-  --labels "$HOME/datasets/LCZ42/test_labels.npz" \
+  --labels "$LCZ_DATA_DIR/testing.h5" \
   --output outputs/dino_multichannel_evaluation.json
 ```
 
 For DenseNet, use `--family densenet` and its prediction path. See
-[EVALUATION.md](docs/EVALUATION.md) for label preparation, both commands, and
-alignment checks. Data and labels are user-supplied; evaluation uploads nothing.
+[EVALUATION.md](docs/EVALUATION.md) for both commands, alignment checks, and
+optional NPZ labels if your H5 has no `label` dataset. Data and labels remain
+user-supplied; evaluation uploads nothing.
 Historical scores are reference values, not guaranteed reproduction targets.
 
 ## Configuration and layout

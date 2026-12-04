@@ -292,24 +292,28 @@ or weight files. Its skipped members are not validated until an actual resume.
 ## Optional test-set evaluation
 
 After prediction, `lcz-ensemble evaluate` computes accuracy and fixed-17-class
-macro-F1 on CPU, checks explicit row/class metadata, and compares with the matching
-historical result. It requires the ensemble **MAT** mean and a user-supplied
-label **NPZ**; it does not need a GPU, checkpoints, or sensor files.
+macro-F1 on CPU and compares with the matching historical result. Use the ensemble
+**MAT** mean and the **same official `testing.h5`** used for prediction. The command
+reads its `label` dataset directly, without label conversion or reading sensor arrays.
+No GPU or model checkpoints are needed for evaluation.
 
-See [EVALUATION.md](EVALUATION.md) for the NPZ format and preparation example.
-With that label file in place, run only the command for your chosen family:
+Run only the command for your chosen family:
 
 ```bash
-export LCZ_TEST_LABELS="$HOME/datasets/LCZ42/test_labels.npz"
-
 uv run --frozen lcz-ensemble evaluate --family densenet \
   --scores outputs/densenet_predictions/ensemble_mean_scores.mat \
-  --labels "$LCZ_TEST_LABELS" --output outputs/densenet_evaluation.json
+  --labels "$LCZ_DATA_DIR/testing.h5" --output outputs/densenet_evaluation.json
 
 uv run --frozen lcz-ensemble evaluate --family dino_multichannel \
   --scores outputs/dino_multichannel_predictions/ensemble_mean_scores.mat \
-  --labels "$LCZ_TEST_LABELS" --output outputs/dino_multichannel_evaluation.json
+  --labels "$LCZ_DATA_DIR/testing.h5" --output outputs/dino_multichannel_evaluation.json
 ```
+
+Prediction row/class IDs and label count/encoding are checked. H5 labels follow the
+official file's sample order and LCZ class order; those assumptions cannot detect a
+previously shuffled or mislabeled copy. H5 row/class ID datasets are checked when
+present. If the H5 has no `label`, supply a row/class-indexed **NPZ** instead. See
+[EVALUATION.md](EVALUATION.md) for supported layouts, optional NPZ, and alignment limits.
 
 The report contains aggregate metrics, historical values, and differences in
 percentage points. Existing reports are not overwritten. Use a new `--output`

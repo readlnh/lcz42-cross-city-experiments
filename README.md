@@ -12,6 +12,12 @@ per member. The two ensembles are reported separately, with no cross-family fusi
 Members, channel masks, seeds, stopping epochs, and normalization are supplied;
 no candidate search or City-Dev reconstruction is required.
 
+### Key implementation details
+
+- **Normalization**: Channel-wise train-only z-scores (`(x - mean) / std`, no epsilon) fitted on the 274,400 City-Dev training rows and reused unchanged for full-data retraining.
+- **DenseNet (9-channel DenseNet201)**: Trained from scratch with `AdamW` (`lr=1e-3`, cosine decay to `eta_min=1e-5`, `weight_decay=1e-4`), batch size `128`, `bfloat16` autocast, and gradient-norm clipping `5.0` over a 30-epoch horizon. For the non-SR policies (`spectral`, `cat_spectral`, `cat_no_rotation`), baseline paired geometry (random H/V flips and uniform 90° rotations) is applied first; `cat_spectral` and `cat_no_rotation` use a **single-image 2×2 self-mosaic** (`p=0.5`, four views of the same patch; no other samples or labels are drawn), and `cat_no_rotation` disables only the extra per-tile rotations inside the mosaic. The three `sr` members (`c07`, `c11`, `c15`) use frozen SEN2SRLite 64×64 optical inputs + bilinearly resized 64×64 SAR inputs with no data augmentation.
+- **DINO multichannel (9-channel DINOv3 ViT-L/16)**: Fine-tuned with `AdamW` (`backbone lr=1e-5`, `head & adapter lr=1e-4`, `weight_decay=0.05`), effective batch size `64` (`8 × 8`), 6-epoch horizon (5% linear warmup `0.1× -> 1.0×`, cosine decay to `0.05×`), `bfloat16` autocast with a bias-free `float32`-guarded 1×1 adapter (`Conv2d(9, 3, kernel_size=1, bias=False)`, 27 weights), gradient-norm clipping `1.0`, and no data augmentation. Canonical 9-channel input order: slots `0–2` = the three shortest-wavelength selected S2 bands in descending wavelength order (`reversed(sorted(s2)[:3])`), reconstructed from z-scores without `[0, 1]` clamping, bilinearly resized to `128×128`, and normalized with SAT-493M statistics; slots `3–5` = 3 selected S1 SAR channels; slots `6–8` = remaining 3 S2 channels (train-z-scored and bilinearly resized to `128×128`).
+
 ## Get started
 
 Use Python 3.11 and `uv` 0.9 or newer. Run all subsequent commands from the repository root:

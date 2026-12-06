@@ -31,9 +31,15 @@ The `cXX` member IDs are preserved so outputs match the reported members.
 Each member is a nine-input-channel, 17-class DenseNet201 trained from scratch.
 Seven selected members use native 32×32 inputs with the frozen `spectral`,
 `cat_spectral`, or `cat_no_rotation` policy implemented in
-[`augmentation.py`](../lcz_ensemble/augmentation.py). The three `sr` members
-(`c07`, `c11`, `c15`) use cached SEN2SRLite optical inputs at 64×64 and bilinearly
-resized SAR inputs at the same size. This SR branch is implemented in
+[`augmentation.py`](../lcz_ensemble/augmentation.py): all three apply baseline
+paired geometry (random H/V flips with `p=0.5` and uniform 0°/90°/180°/270°
+rotations) first; `cat_spectral` and `cat_no_rotation` then apply a single-image
+2×2 self-mosaic crop (`p=0.5`, tiling four views of the same source patch without
+drawing other samples or labels), where `cat_no_rotation` disables only the extra
+per-tile rotations inside the mosaic (retaining the baseline rotations); and
+`spectral` / `cat_spectral` apply a uniform reflectance-space S2 gain `U(0.9, 1.1)`.
+The three `sr` members (`c07`, `c11`, `c15`) use cached SEN2SRLite optical inputs
+at 64×64 and bilinearly resized SAR inputs at the same size with no data augmentation. This SR branch is implemented in
 [`sr_dataset.py`](../lcz_ensemble/sr_dataset.py),
 [`sen2sr_lite_loader.py`](../lcz_ensemble/sen2sr_lite_loader.py), and the
 [final trainer](../scripts/train/densenet.py).
@@ -44,13 +50,22 @@ retained in code, but the final recipe processes all training rows.
 ## DINO multichannel ensemble
 
 “DINO multichannel” here means **DINOv3 ViT-L/16 initialized from SAT-493M**,
-with a trainable float32 1×1 nine-to-three-channel adapter and a 17-class head.
-The backbone, adapter, and head are fine-tuned together. Inputs are resized to
-128×128. The adapter is initialized to pass through the optical anchor channels,
-with zero weights on the other selected inputs. The selected masks
-specify channel membership; the adapter's anchor-first channel order is defined
-in [`dinov3_input_spec.py`](../lcz_ensemble/dinov3_input_spec.py)
-and [`dino_multichannel.py`](../lcz_ensemble/dino_multichannel.py).
+with a trainable bias-free `float32`-guarded 1×1 nine-to-three-channel adapter
+(`Conv2d(9, 3, kernel_size=1, bias=False)`, 27 weights) and a 17-class linear head.
+The backbone, adapter, and head are fine-tuned together with no data augmentation.
+Inputs are bilinearly resized to 128×128 (`align_corners=False, antialias=True`).
+The adapter is initialized as `[I_3, 0]` to pass through the three optical anchor
+channels while assigning zero initial weights to the remaining six channels.
+The canonical 9-channel input order defined in
+[`dinov3_input_spec.py`](../lcz_ensemble/dinov3_input_spec.py)
+and [`dino_multichannel.py`](../lcz_ensemble/dino_multichannel.py) is:
+- **Slots `0–2` (optical anchors)**: the three shortest-wavelength (smallest-index)
+  selected S2 bands in descending wavelength order (`reversed(sorted(s2)[:3])`),
+  reconstructed from train z-scores without `[0, 1]` clamping, bilinearly resized to
+  128×128, and normalized with SAT-493M statistics (`mean=(0.430, 0.411, 0.296)`,
+  `std=(0.213, 0.156, 0.143)`).
+- **Slots `3–5` (S1 SAR)** and **slots `6–8` (remaining 3 S2 bands)**:
+  train-only z-scores (`(x - mean) / std`, no epsilon) bilinearly resized to 128×128.
 Augmentation-policy labels in the DenseNet configuration do not prescribe DINO preprocessing.
 
 DINO's ten selected masks are defined in
@@ -62,11 +77,13 @@ DenseNet training, DenseNet predictions, or the SEN2SRLite cache.
 
 | Setting | DenseNet | DINO multichannel |
 | --- | --- | --- |
-| Optimizer | AdamW | AdamW |
+| Optimizer | AdamW | AdamW (`betas=(0.9, 0.999)`) |
 | Learning rate | 0.001 | Backbone: 1e-5; head and adapter: 1e-4 |
 | Weight decay | 0.0001 | 0.05 |
-| Batch size | 128 | 8, with gradient accumulation 8 |
-| Learning-rate horizon | 30 epochs, cosine decay | 6 epochs, warmup over the first 5% of total optimizer steps, then cosine decay |
+| Batch size | 128 | 8, with gradient accumulation 8 (effective 64) |
+| Learning-rate horizon | 30 epochs, cosine decay to `eta_min=1e-5` | 6 epochs, 5% linear warmup (`0.1× -> 1.0×`), cosine decay to `0.05×` |
+| Precision | `bfloat16` autocast | `bfloat16` autocast + `float32`-guarded adapter |
+| Gradient clipping | `max_norm=5.0` | `max_norm=1.0` |
 | Stopping point | Frozen epoch for each member | Frozen epoch for each member |
 
 The scheduler retains its full 30-epoch or six-epoch horizon even when a member

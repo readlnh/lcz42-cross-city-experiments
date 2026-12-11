@@ -49,6 +49,9 @@ Here **our validation set** means the 77,966-row City-Dev **dev** subset of
 `training.h5`, not the publisher's separate `validation.h5` or `testing.h5`.
 The city groups, row IDs, and label counts are fixed by the
 [City-Dev split record](../configs/citydev/citydev_split.json).
+For a simple list of the same validation rows, see the
+[zero-based text file](../configs/citydev/citydev_validation_rows_0based.txt):
+one `training.h5` row index per line, in ascending order, without a header.
 Final ensemble training uses all 352,366 training rows, not exported subset files.
 
 Obtain the original sensor data and corrected `training_geo.h5` from the provider,

@@ -105,6 +105,24 @@ optional NPZ labels if your H5 has no `label` dataset. Data and labels remain
 user-supplied; evaluation uploads nothing.
 Historical scores are reference values, not guaranteed reproduction targets.
 
+## City-Dev validation rows
+
+The [City-Dev validation row list](configs/citydev/citydev_validation_rows_0based.txt)
+identifies the **77,966 validation patches extracted from the original
+352,366-row `training.h5`**. It has one ascending, zero-based `training.h5`
+row index per line and no header. The remaining 274,400 rows form the
+City-Dev training subset. This is our internal, geographically separated
+validation split; it is **not** the dataset provider's `validation.h5` or
+`testing.h5`. Preserve the original `training.h5` row order when applying the
+list. MATLAB users should add 1 to each index before indexing an array.
+
+The text file contains row numbers only, with no satellite images or labels.
+It is an exact plain-text export of the `dev` indices in the
+[frozen split record](configs/citydev/citydev_split.json). See
+[CITY_DEV_SPLIT.md](docs/CITY_DEV_SPLIT.md) for the city groups and a local
+reconstruction check. Final selected models are retrained on all 352,366
+original training rows after City-Dev selection.
+
 ## Configuration and layout
 
 Each ensemble has one complete configuration, including its ten members, channel

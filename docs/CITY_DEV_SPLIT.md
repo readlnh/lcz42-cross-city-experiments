@@ -14,6 +14,11 @@ The release does not include candidate-search training or subset-selection scrip
 
 - [City-Dev split](../configs/citydev/citydev_split.json): 32 training cities
   with 274,400 rows and 10 development cities with 77,966 rows.
+- [Validation row list](../configs/citydev/citydev_validation_rows_0based.txt):
+  the same 77,966 development rows as plain text, one sorted, zero-based
+  `training.h5` row index per line, with no header. It is a subset of the
+  original training file, not the publisher's `validation.h5`. For MATLAB
+  one-based indexing, add 1 to each listed value.
 - [Normalization](../configs/citydev/citydev_normalization.json): per-channel
   statistics fitted only on City-Dev training rows; also reused in final full-data training.
 - [Geographic separation record](../configs/citydev/citydev_geography_audit.json):
